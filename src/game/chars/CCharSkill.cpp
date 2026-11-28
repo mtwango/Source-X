@@ -392,8 +392,7 @@ void CChar::Skill_Experience( SKILL_TYPE skill, int iDifficulty )
 	{
         if (Skill_GetSum() >= Skill_GetSumMax())
         {
-            // @todo Temp disabled, since most of the experienced players always hits this wall.
-			//iDifficulty = 0;
+			iDifficulty = 0;
         }
 	}
 

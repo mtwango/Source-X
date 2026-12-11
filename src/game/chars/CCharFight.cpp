@@ -1272,11 +1272,11 @@ int CChar::Fight_CalcDamage(const CItem * pWeapon, bool fNoRandom, bool fGetMax 
 			default:
 			case 0:
 			{
-			    // Sphere damage bonus (custom)
-			    if ( !iStatBonus )
-			        iStatBonus = STAT_STR;
-			    if ( !iStatBonusPercent )
-			        iStatBonusPercent = 10;
+				// Sphere damage bonus (custom)
+				if ( !iStatBonus )
+					iStatBonus = STAT_STR;
+				if ( !iStatBonusPercent )
+					iStatBonusPercent = 10;
 
 			    // We should stay with 0 bonus on min and 100% bonus on max when not randomizing dmg, to get the whole range.
 			    if (fNoRandom) {
@@ -1289,7 +1289,7 @@ int CChar::Fight_CalcDamage(const CItem * pWeapon, bool fNoRandom, bool fGetMax 
 			        iDmgMax += iDmgBonus;
 			    }
 
-			    break;
+				break;
 			}
 
 			case 1:

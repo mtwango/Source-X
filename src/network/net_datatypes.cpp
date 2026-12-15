@@ -86,7 +86,7 @@ static int CvtSystemToUTF16(wchar& wChar, lpctstr pInp, int iSizeInBytes)
     return iBytes;
 }
 
-static int CvtUTF16ToSystem(tchar* pOut, int iSizeOutBytes, wchar wChar)
+static int CvtUTF16ToSystem(tchar* pOut, int iSizeOutBytes, dword wChar)
 {
     // Convert a single unicode char to system string.
     // RETURN: The length < iSizeOutBytes
@@ -102,27 +102,20 @@ static int CvtUTF16ToSystem(tchar* pOut, int iSizeOutBytes, wchar wChar)
     int iBytes;
     int iStartBits;
 
-    if (wChar < (1 << 11))
+    if (wChar < (1u << 11))
     {
         iBytes = 2;
         iStartBits = 5;
     }
-    else if constexpr (sizeof(wchar) > 16u)
+    else if (wChar < (1u << 16))
     {
-        if (wChar < (1 << 16))
-        {
-            iBytes = 3;
-            iStartBits = 4;
-        }
+        iBytes = 3;
+        iStartBits = 4;
     }
-    else if constexpr (sizeof(wchar) > 21u)
+    else if (wChar < (1u << 21))
     {
-        if (wChar < (1 << 21))
-        {
-            iBytes = 4;
-            iStartBits = 3;
-        }
-
+        iBytes = 4;
+        iStartBits = 3;
     }
     else
     {
@@ -139,7 +132,7 @@ static int CvtUTF16ToSystem(tchar* pOut, int iSizeOutBytes, wchar wChar)
         wChar >>= 6;
     }
 
-    ASSERT(wChar < (1 << iStartBits));
+    ASSERT(wChar < (1u << iStartBits));
     pOut[0] = static_cast<tchar>((0xfe << iStartBits) | wChar);
 
     return iBytes;

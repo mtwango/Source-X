@@ -408,7 +408,7 @@ VERFILE_TYPE CUOInstall::OpenFiles( ullong ullMask )
 							if (index == 1 && m_Maps[0].IsFileOpen())
                                 g_MapList.m_mapGeoData.maps[m].iNum = 0;
 							else
-                                g_MapList.m_mapGeoData.maps[m].iId = 0;
+							    g_MapList.m_mapGeoData.maps[m].iNum = -1;
 						}
 
 						//	mapdif and mapdifl are not required, but if one exists so should

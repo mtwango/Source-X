@@ -1785,12 +1785,7 @@ void CWorld::Close()
 
 	_Sectors.Close(true);
 
-    g_MapList.m_mapGeoData.clear();
-	if ( g_MapList.m_pMapDiffCollection != nullptr )
-	{
-		delete g_MapList.m_pMapDiffCollection;
-		g_MapList.m_pMapDiffCollection = nullptr;
-	}
+    g_MapList.Clear();
 
 	CloseAllUIDs();
 

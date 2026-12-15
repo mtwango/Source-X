@@ -5,16 +5,16 @@
 #include "../../common/CUOInstall.h"
 #include "../CServerConfig.h"
 #include "CUOMapList.h"
-
+#include <memory>
 
 // MapGeoDataHolder
 
 void CUOMapList::MapGeoDataHolder::clear() noexcept
 {
-    const CUOMapList::MapGeoData invalid_data = MapGeoData::invalid();
+    constexpr MapGeoData invalid_data = MapGeoData::invalid();
     for (auto& map : maps)
     {
-        memcpy(&map, reinterpret_cast<const void*>(&invalid_data), sizeof(CUOMapList::MapGeoData));
+        map = invalid_data;
     }
 }
 
@@ -26,18 +26,14 @@ CUOMapList::CUOMapList() noexcept
     Clear();
 }
 
+CUOMapList::~CUOMapList() noexcept = default;
+
 // CUOMapList:: Modifiers.
 
 void CUOMapList::Clear() noexcept
 {
     m_mapGeoData.clear();
-    delete m_pMapDiffCollection;
-    m_pMapDiffCollection = nullptr;
-
-    constexpr int iMaxMapFileIdx = 6;
-    for (int i = 0; i < iMaxMapFileIdx; ++i)
-        m_mapGeoData.maps[i] = MapGeoData::invalid();
-        //ResetMap(i, -1, -1, -1, i, i);
+    m_pMapDiffCollection.reset();
 }
 
 // Unused
@@ -57,7 +53,7 @@ void CUOMapList::Init()
 {
     if (g_Cfg.m_fUseMapDiffs && !m_pMapDiffCollection)
     {
-        m_pMapDiffCollection = new CServerMapDiffCollection();
+        m_pMapDiffCollection = std::make_unique<CServerMapDiffCollection>();
         m_pMapDiffCollection->Init();
     }
 
@@ -69,7 +65,7 @@ void CUOMapList::Init()
             //	check coordinates first
             if ( map_data.iNum == -1 )
                 map_data.fEnabled = false;
-            else if ( map_data.uiSizeX <= 0 || map_data.uiSizeY <= 0 || map_data.iSectorSize <= 0 )
+            else if ( map_data.uiSizeX == 0 || map_data.uiSizeY == 0 || map_data.iSectorSize <= 0 )
                 map_data.fEnabled = DetectMapSize(i);
         }
     }
@@ -87,7 +83,7 @@ bool CUOMapList::Load(int map, char *args)
     if ( false == map_data.fInitialized )	// disable double intialization
     {
         tchar * ppCmd[5];	// maxx,maxy,sectorsize,mapnum[like 0 for map0/statics0/staidx0],mapid
-        size_t iCount = Str_ParseCmds(args, ppCmd, ARRAY_COUNT(ppCmd), ",");
+        const int iCount = Str_ParseCmds(args, ppCmd, ARRAY_COUNT(ppCmd), ",");
 
         if ( iCount <= 0 )	// simple MAPX= same as disabling the map
         {
@@ -106,27 +102,27 @@ bool CUOMapList::Load(int map, char *args)
         // zero settings of anything except the real map num means
         if ( maxx )					// skipping the argument
         {
-            if (( maxx < 8 ) || ( maxx % 8 ))
+            if (( maxx < 8 ) || (maxx > UINT16_MAX) || ( maxx % 8 ))
             {
-                g_Log.EventError("MAP%d: X coord must be multiple of 8 (%d is invalid, %d is still effective).\n",
-                    map, maxx, map_data.uiSizeX);
+                g_Log.EventError("MAP%d: X coord must be a multiple of 8 between 8 and %d (%d is invalid, %d is still effective).\n",
+            map, UINT16_MAX, maxx, map_data.uiSizeX);
             }
             else
-                map_data.uiSizeX = (ushort)std::clamp(maxx, 0, (int)UINT16_MAX);
+                map_data.uiSizeX = static_cast<uint16>(maxx);
         }
         if ( maxy )
         {
-            if (( maxy < 8 ) || ( maxy % 8 ))
+            if (( maxy < 8 ) || maxy > UINT16_MAX || ( maxy % 8 ))
             {
-                g_Log.EventError("MAP%d: Y coord must be multiple of 8 (%d is invalid, %d is still effective).\n",
-                    map, maxy, map_data.uiSizeY);
+                g_Log.EventError("MAP%d: Y coord must be a multiple of 8 between 8 and %d (%d is invalid, %d is still effective).\n",
+                    map, UINT16_MAX, maxy, map_data.uiSizeY);
             }
             else
-                map_data.uiSizeY = (ushort)std::clamp(maxy, 0, (int)UINT16_MAX);
+                map_data.uiSizeY = static_cast<uint16>(maxy);
         }
         if ( sectorsize > 0 )
         {
-            if (!IsPowerOfTwo((ushort)sectorsize))
+            if (sectorsize > INT16_MAX || !IsPowerOfTwo(static_cast<uint>(sectorsize)))
             {
                 g_Log.EventError("MAP%d: Invalid SectorSize (%d) is not a power of 2.\n",
                     map, sectorsize);
@@ -135,7 +131,16 @@ bool CUOMapList::Load(int map, char *args)
                 map_data.iSectorSize = (int16)sectorsize;
         }
         if ( realmapnum >= 0 )
-            map_data.iNum = (int16)realmapnum;
+        {
+            if (realmapnum >= MAP_SUPPORTED_QTY)
+            {
+                g_Log.EventError("MAP%d: Invalid map file number (%d), must be less than %d.\n", map, realmapnum, MAP_SUPPORTED_QTY);
+            }
+            else
+            {
+                map_data.iNum = static_cast<int16>(realmapnum);
+            }
+        }
         if ( mapid >= 0 )
             map_data.iId = (int16)mapid;
     }
@@ -153,7 +158,7 @@ bool CUOMapList::DetectMapSize(int map) // it sets also the default sector size,
         return false;
 
     const int index = m_mapGeoData.maps[map].iNum;
-    if ( index < 0 )
+    if (index < 0 || index >= MAP_SUPPORTED_QTY)
         return false;
 
     if (g_Install.m_Maps[index].IsFileOpen() == false)
@@ -168,7 +173,7 @@ bool CUOMapList::DetectMapSize(int map) // it sets also the default sector size,
     //	#5 - map5.mul			(ter mur, 1280x4096, 16056320 bytes)
     //
 
-#define SECTORSIZE_DEFAULT  64  /* 8 x 8 */
+    constexpr int SECTORSIZE_DEFAULT = 64;  /* 8 x 8 */
     MapGeoData& map_data = m_mapGeoData.maps[map];
     switch (index)
     {
@@ -179,64 +184,59 @@ bool CUOMapList::DetectMapSize(int map) // it sets also the default sector size,
                 //g_Install.m_Maps[index].GetLength() == 89923808)			// (UOP packed)
             {
                 // ML+ map
-                if (map_data.uiSizeX <= 0)
+                if (map_data.uiSizeX == 0)
                     map_data.uiSizeX = 7168;
-                if (map_data.uiSizeY <= 0)
-                    map_data.uiSizeY = 4096;
             }
             else
             {
                 // Pre ML map
-                if (map_data.uiSizeX <= 0)
+                if (map_data.uiSizeX == 0)
                     map_data.uiSizeX = 6144;
-                if (map_data.uiSizeY <= 0)
-                    map_data.uiSizeY = 4096;
             }
 
-            if (map_data.iSectorSize <= 0)
-                map_data.iSectorSize = SECTORSIZE_DEFAULT;
+            // Y size is the same for ML and pre-ML.
+            if (map_data.uiSizeY == 0)
+                map_data.uiSizeY = 4096;
+
             break;
 
         case 2: // map2.mul
-            if (map_data.uiSizeX <= 0)
+            if (map_data.uiSizeX == 0)
                 map_data.uiSizeX = 2304;
-            if (map_data.uiSizeY <= 0)
+            if (map_data.uiSizeY == 0)
                 map_data.uiSizeY = 1600;
-            if (map_data.iSectorSize <= 0)
-                map_data.iSectorSize = SECTORSIZE_DEFAULT;
             break;
 
         case 3: // map3.mul
-            if (map_data.uiSizeX <= 0)
+            if (map_data.uiSizeX == 0)
                 map_data.uiSizeX = 2560;
-            if (map_data.uiSizeY <= 0)
+            if (map_data.uiSizeY == 0)
                 map_data.uiSizeY = 2048;
-            if (map_data.iSectorSize <= 0)
-                map_data.iSectorSize = SECTORSIZE_DEFAULT;
             break;
 
         case 4: // map4.mul
-            if (map_data.uiSizeX <= 0)
+            if (map_data.uiSizeX == 0)
                 map_data.uiSizeX = 1448;
-            if (map_data.uiSizeY <= 0)
+            if (map_data.uiSizeY == 0)
                 map_data.uiSizeY = 1448;
-            if (map_data.iSectorSize <= 0)
-                map_data.iSectorSize = SECTORSIZE_DEFAULT;
             break;
 
         case 5: // map5.mul
-            if (map_data.uiSizeX <= 0)
+            if (map_data.uiSizeX == 0)
                 map_data.uiSizeX = 1280;
-            if (map_data.uiSizeY <= 0)
+            if (map_data.uiSizeY == 0)
                 map_data.uiSizeY = 4096;
-            if (map_data.iSectorSize <= 0)
-                map_data.iSectorSize = SECTORSIZE_DEFAULT;
             break;
 
         default:
             DEBUG_ERR(("Unknown map index %d with file size of %d bytes. Please specify the correct size manually.\n",
                 index, g_Install.m_Maps[index].GetLength()));
             break;
+    }
+
+    if (map_data.iSectorSize <= 0)
+    {
+        map_data.iSectorSize = SECTORSIZE_DEFAULT;
     }
 
     return (map_data.uiSizeX > 0 && map_data.uiSizeY > 0 && map_data.iSectorSize > 0);
@@ -249,7 +249,7 @@ bool CUOMapList::IsMapSupported(int map) const noexcept
 
 bool CUOMapList::IsInitialized(int map) const
 {
-    ASSERT(IsMapSupported(map));
+    ASSERT((map >= 0) && (map < MAP_SUPPORTED_QTY));
     return m_mapGeoData.maps[map].fInitialized;
 }
 
@@ -288,14 +288,14 @@ int CUOMapList::CalcSectorRows(int map) const
 int CUOMapList::GetMapCenterX(int map) const
 {
     ASSERT(IsMapSupported(map));
-    ASSERT(m_mapGeoData.maps[map].uiSizeX != (ushort)-1);
+    ASSERT(m_mapGeoData.maps[map].uiSizeX != 0);
     return (m_mapGeoData.maps[map].uiSizeX / 2);
 }
 
 int CUOMapList::GetMapCenterY(int map) const
 {
     ASSERT(IsMapSupported(map));
-    ASSERT(m_mapGeoData.maps[map].uiSizeY != (ushort)-1);
+    ASSERT(m_mapGeoData.maps[map].uiSizeY != 0);
     return (m_mapGeoData.maps[map].uiSizeY / 2);
 }
 

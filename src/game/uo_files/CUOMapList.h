@@ -37,8 +37,8 @@ protected:
             return {
                 .iNum = -1,
                 .iId = -1,
-                .uiSizeX = (uint16)-1,
-                .uiSizeY = (uint16)-1,
+                .uiSizeX = 0,
+                .uiSizeY = 0,
                 .iSectorSize = -1,
                 .fEnabled = true,
                 .fInitialized = false
@@ -54,13 +54,14 @@ protected:
     }
     m_mapGeoData;
 
-    CServerMapDiffCollection * m_pMapDiffCollection;
+    std::unique_ptr<CServerMapDiffCollection> m_pMapDiffCollection;
 
 public:
     /** @name Constructors, Destructor, Assign operator:
      */
     ///@{
     CUOMapList() noexcept;
+    ~CUOMapList() noexcept;
 
     CUOMapList(const CUOMapList& copy) = delete;
     CUOMapList& operator=(const CUOMapList& other) = delete;

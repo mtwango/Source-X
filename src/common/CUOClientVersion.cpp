@@ -86,6 +86,9 @@ CUOClientVersion::CUOClientVersion(dword uiClientVersionNumber) noexcept :
     // build_sub isn't encoded in the version number, so use a special value to inform
     //  that we got this CUOClientVersion from a ver number.
 {
+    // To distinguish CC major from EC major.
+    constexpr dword kuiFirstCC8DigitLeading = 70;
+
     // launch some tests for this function
     if (uiClientVersionNumber >= CUOClientVersionConstants::kMinCliver_ModernVersioning.GetLegacyVersionNumber()) //MINCLIVER_NEWVERSIONING)
     {
@@ -103,7 +106,8 @@ CUOClientVersion::CUOClientVersion(dword uiClientVersionNumber) noexcept :
         else if (uiClientVersionNumber > 1'00'000'00)
         {
             // The extra digit can be used for a bigger major (EC, like 67.01.00.00) or rev number (CC, like 7.101.00.00)
-            const bool fEC = ((uiClientVersionNumber / 1000'00) < kuiECMajorVerOffset);
+            const dword uiLeading = uiClientVersionNumber / 1'000'000;
+            const bool fEC = (uiLeading >= kuiECMajorVerOffset) && (uiLeading < kuiFirstCC8DigitLeading);
             if (fEC)
             {
                 m_major = uiClientVersionNumber / 100'00'00;

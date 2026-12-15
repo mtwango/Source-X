@@ -4355,3 +4355,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 15-12-2026, nightNR
 - Fixed: a NPC stood still after a breath, a throw or a spell until somebody damaged it or its stamina was full again (mostly dragons). The skill is reset to SKILL_NONE at the end of these actions and the NPC kept the target, but without an active fight skill it didn't chase it. Now it goes back to its weapon skill against the same target.
+- Fixed: a NPC with a spellbook but without MAGERY and with a low INT kept away from its target instead of attacking it: it always failed the roll to cast a spell and backed off as a caster. Now only a NPC with at least 30.0 MAGERY backs off after a failed roll, the others fight with their weapon.

@@ -4488,7 +4488,7 @@ CChar::DeathRequestResult CChar::Death()
 	int iKillers = 0;
 	CChar * pKiller = nullptr;
 	tchar * pszKillStr = Str_GetTemp();
-    constexpr int iKillStrCap = Str_TempLength();
+    constexpr int iKillStrCap = (int)Str_TempLength();
     int iKillStrLen = 0;
     int iWritten = snprintf(pszKillStr, iKillStrCap, g_Cfg.GetDefaultMsg(DEFMSG_MSG_KILLED_BY), (m_pPlayer) ? 'P' : 'N', GetNameWithoutIncognito());
     // Check the length, so we don't overflow.

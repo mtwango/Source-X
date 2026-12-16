@@ -299,7 +299,7 @@ int CvtNETUTF16ToSystem(tchar* pOut, int iSizeOutBytes, const nachar* pInp, int 
         for (; iInp < iSizeInChars; ++iInp)
         {
             // Flip all from network order.
-            wchar wChar = pInp[iInp];
+            dword wChar = pInp[iInp];
             if (!wChar)
                 break;
 

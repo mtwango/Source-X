@@ -45,7 +45,7 @@ namespace { namespace ref_impl
     {
         if (!((pt.m_z > -127 /* -UO_SIZE_Z */) && (pt.m_z < 127 /* UO_SIZE_Z */)))
             return false;
-        if ( (pt.m_x < 0) || (pt.m_y < 0) )
+        if ( (pt.m_x == 0) || (pt.m_y == 0) )
             return false;
         if (   (pt.m_x >= 7168 /*g_MapList.GetMapSizeX(pt.m_map)*/)
             || (pt.m_y >= 4096 /*g_MapList.GetMapSizeY(pt.m_map)*/))

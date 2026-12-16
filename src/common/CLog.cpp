@@ -217,7 +217,15 @@ bool CLog::_OpenLog( lpctstr pszBaseDirName )	// name set previously.
 	if ( CSFileText::_Open( sFileName.GetBuffer(), OF_SHARE_DENY_NONE|OF_READWRITE|OF_TEXT ) )
 	{
 		setvbuf(_pStream, nullptr, _IONBF, 0);
-		return true;
+
+	    fseek(_pStream, 0, SEEK_END);
+	    if ( ftell(_pStream) == 0 )
+	    {
+	        static const unsigned char kUtf8Bom[3] = { 0xEF, 0xBB, 0xBF };
+	        fwrite(kUtf8Bom, 1, sizeof(kUtf8Bom), _pStream);
+	    }
+
+	    return true;
 	}
 	return false;
 }

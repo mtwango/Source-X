@@ -131,6 +131,24 @@ public:
     static bool RegisterClass(char *className);
     static LRESULT WINAPI WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
+    // Number of UTF-16 units RichEdit will use for this UTF-8 text (== its character count, apart from CRLF quirks).
+    static int Utf8ToRichEditLen(const char* ptcText, int iByteLen)
+    {
+        if (iByteLen <= 0)
+            return 0;
+        const int n = MultiByteToWideChar(CP_UTF8, 0, ptcText, iByteLen, nullptr, 0);
+        return (n > 0) ? n : iByteLen;	// invalid UTF-8: fall back to the byte count
+    }
+
+    // Replace the current selection with UTF-8 text.
+    static void ReplaceSelUtf8(HWND hWndLog, const char* ptcText)
+    {
+        SETTEXTEX st;
+        st.flags    = ST_SELECTION;
+        st.codepage = CP_UTF8;
+        ::SendMessage(hWndLog, EM_SETTEXTEX, (WPARAM)&st, (LPARAM)ptcText);
+    }
+
     void List_Clear();
     void List_AddSingle(COLORREF color, LPCTSTR pszText);
     void List_AddGroup(std::deque<std::unique_ptr<ConsoleOutput>>&& msgs);

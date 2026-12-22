@@ -4348,11 +4348,66 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: EXPORTDB/IMPORTDB failing during the copy (e.g. exporting over a file that isn't a database) leaked the SQLite backup and left the other database open.
 - Fixed: after a failed SQLite query the last error was reset to OK.
 
-12-12-2026, DavideRei
+14-12-2026, DavideRei
 - Fixed: the vendor price list (0x74) listed gold and the items that aren't CItemVendable, which the shop contents (0x3C) skip. The client pairs the prices with the items only by position, so every price after such an item was shown on the next one (gold in the stock box showed its price of 1 on the following item, which then cost its real price when bought). Both packets now list the same items and stop at the same number of items.
 - Fixed: the sell list (0x9E) stopped at ContainerMaxItems items only inside one bag: the items of the other bags in the backpack were still listed.
 - Fixed: selling a full sell list (exactly ContainerMaxItems items, packet 0x9F) was refused as too many items.
+- Fixed: a CAN_O_NOSLEEP item equipped on a sleeping char (an offline player, or a char in a sleeping sector) was put to sleep when added to the char, unlike CContainer::_GoSleep which keeps it awake. So after a server restart a CAN_O_NOSLEEP memory, reloaded onto its offline owner, didn't fire its @Timer until the owner logged in (e.g. a memory that removes a summoned creature from the world when it expires).
+- Fixed: a random range with a sub-range '{' not closed read past the end of the string (possible crash): the argument ends with the string.
+- Fixed: STRRANDRANGE with a single value lost its last char, and a random range of 48 value-weight couples (the max) lost the last couple.
+- Fixed: EVAL INT64_MIN / -1 and INT64_MIN % -1 crashed the server (CPU exception, SIGFPE on Linux). A shift by a negative amount or by 64 or more is now an error and gives 0.
+- Fixed: Strangle divided by the adjusted DEX (crash when 0) and didn't depend on the stamina: it uses 3 - (stamina / max stamina x 2).
+- Fixed: @SpellSelect changing the spell (ARGN1) kept the definition of the old spell for the following checks.
+- Fixed: NEWSUMMON set ACT of the source before NEW: ACT was the previously created object, not the summoned char.
+- Fixed: the < and <= operators inside <EVAL ...> (and any other <...>) started a nested statement, parsed up to the end of the line and then read past it. Now a '<' inside brackets starts a nested statement only when followed by a letter, a digit or another '<', as for the first bracket. '>' still closes the statement.
+- Fixed: a value made only of operators ("-", "+", "()") was taken for a number and stored as 0 (e.g. LOCAL.X=-).
+- Changed: a random range of two elements whose first one is a resource name ({c_rat 1}) gives that resource, as a weighted list of one element, instead of a random number between its id and the second value.
+- Changed: the WHILE condition is evaluated as the IF/ELIF ones (split on && and ||, string comparisons), not as a single math expression read from right to left. Conditions with parentheses give the same result as before.
 
-15-12-2026, nightNR
+16-12-2026, nightNR
+- Fixed: RESYNC found a new script file in a folder listed in [RESOURCES] only when spheretables.scp changed too. Now the folders are read at every resync.
+- Fixed: RESYNC kept looking for a script file moved to another folder in the old one ("Can't get stats info for file"), so its later changes weren't loaded until a restart. Now, when the old file is missing and one with the same name is found in a script folder, it's read from there.
+- Fixed: on Windows, each check for the existence of a file left a search handle open.
+
+16-12-2026, DavideRei
+- Fixed: a new item (e.g. SERV.NEWITEM) put straight into a container item stayed asleep even when it can hold a timer there (CAN_I_TIMER_CONTAINED, or ItemTimers in sphere.ini): it is created asleep and only CSector::MoveItemToSector woke it up, so its TIMER went down to 0 and @Timer never fired. It is now woken up when the container is awake; in a sleeping container (sleeping sector, offline char) it stays asleep until the container wakes up.
+
+17-12-2026, Mulambo
+- Fixed: invalid EC version detection when minor was > x.100.0
+- Fixed: settings hitpoints and damaging items with can flag CAN_I_DAMAGEABLE (#1260)
+- Fixed: stripping unicode characters in promtconsoleu (#529)
+- Fixed: hair and beard on corpses are not shown in item count when clicking the corpse (#1189, #1586)
+- Fixed: when using drol all command (or raise dead spell), hair and facial hair are removed instead of dropped on the ground
+- Fixed: `room.clients` and `region.clients` weren't loading proper number of online players (#1064)
+- Added: display unicode characters in Windows console (#363)
+
+17-12-2026, DavideRei
+- Changed: a melody played badly (Musicianship, Peacemaking, Provocation, Enticement) no longer cancels the skill at once: the skill goes on and fails at its end (@Fail, with its delay), so it can't be retried at once until played well. Interrupting it (war mode, moving, another skill) is a failure. With no instrument the skill is still cancelled at once.
+- Fixed: a negative ACTDIFF after the skill start cancelled the skill only when a @SkillStart or @Start trigger was used somewhere.
+- Fixed: ACTION=<skill> logged "Undefined keyword" when the skill was cancelled at its start.
+
+18-12-2026, DavideRei
+- Changed: RESPAWN (SERV and SECTOR, RESPAWN ALL on a sector for the whole world) refills the spawns: every char and item spawn that is not stopped generates what it's missing, up to its AMOUNT (#1443). With 1 as argument (RESPAWN 1, SECTOR.RESPAWN ALL,1) the spawns first remove what they generated, so it's all generated again: useful to apply to the whole world the changes made to the scripts of chars and items. This removes invulnerable NPCs and never movable items too: TAG.NoRespawn on a spawn keeps all it generated, on a generated char or item keeps that one. Tamed pets and picked up items aren't linked to their spawn anymore, so they're kept anyway. It used to resurrect the dead NPCs left in the world, which today are only bonded pets, and they have no home, so it did nothing. The world log shows how many objects were generated.
+    The automatic resurrection of the dead NPCs every 20 minutes was removed too.
+- Fixed: RESTOCK (SERV and SECTOR, RESTOCK ALL on a sector for the whole world) did nothing to the vendors, and it ticked the spawns, but on the spawns that generated the items instead of the spawn items themselves (#1443). The vendors are now restocked at once, as when their restock time expires: sold out items are back and their amounts restored, unless the vendor or its region has TAG.NoRestock. RESTOCK no longer touches the spawns: use RESPAWN. RESTOCK on a single vendor did nothing too, and RESTOCK 1 added the stock to what was left without emptying it: now it empties the stock and fills it again, even with TAG.NoRestock, since it's an explicit command on that vendor.
+- Fixed: after a CALL or FULLTRIGGER with arguments, the ARGV of the caller was cut to its first argument (<ARGV[1]> empty, <ARGV> = 1) when it had been read before the call.
+- Fixed: IF and QVAL conditions true or false at random when a function called in the condition used many temporary strings (e.g. a moveto firing @ClientTooltip on the items around): the text of the condition was in a Str_GetTemp buffer that got overwritten while still being parsed. The TRIGGER verb had the same problem with the trigger name.
+- Fixed: a char that already had a memory of its opponent (attacked first by it, so MEMORY_IRRITATEDBY, or hit by a pet sent by its owner) didn't get MEMORY_FIGHT when it attacked back: Attacker_Add adds the opponent to the attacker list before calling Memory_Fight_Start, which then returned at once as "already fighting". Without MEMORY_FIGHT the memory never checked the retreat, so walking away beyond MapViewRadar didn't remove the opponent from the attacker list (no @CombatDelete/@CombatEnd until AttackerTimeout) in mutual fights between players and with pets. The fight now also starts there: the battle point and the time of the memory are set again, as for a new memory.
+- Fixed: a line whose <...> values were longer than the line buffer (e.g. two long tags in one line, a dialog TEXT line, a long RETURN) was written past the buffer, corrupting the memory. The value that doesn't fit is now truncated, with a warning.
+- Changed: one limit of 3900 chars for the value of a TAG/VAR/LOCAL/DEF, when it's created and when it's changed (a saved "TAG.<name>=" line, with a name up to 128 chars, fits in the 4096 chars of a save line). A longer value is truncated with a warning. Before, changing it past 2048 chars was ignored (it kept its old value) while creating it had no limit, and a value longer than the save line was cut when saved.
+
+18-12-2026, Mulambo
+- Fixed: characters could climb onto items of any height (climb height check was never effective).
+
+19-12-2026, DavideRei
+- Fixed: since the count of a corpse left out its hair and beard (#1734), the loops over the contents of a corpse by index stopped before its last items: deleting a corpse didn't fire @Destroy on them, FINDCONT.n and DELETE n (1-based) didn't reach them. Only the item count shown (tooltip, item name when clicked, RESCOUNT without arguments) leaves out hair and beard now: the loops count every item.
+- Fixed: dumping the contents of a container on the ground (a pet's DROP, raising a corpse, Bone Armor on a corpse) kept handling a hair or beard after deleting it: it was moved to the ground deleted, or the next item was skipped and left in the container.
+- Fixed: when the "killed by" line was full (#1732), the remaining killers didn't get @Kill and Noto_Kill (fame, karma, kills): the loop stopped at the first name that didn't fit. Now only the names are left out of the line.
+- Added: sphere.ini setting CombatShipSeaRange (default 0 = disabled): in a fight between a char on a ship and an NPC able to swim (CAN_C_SWIM) outside of it, the melee reach of both is at least this many tiles. The hull keeps a swimming creature away from who stands on the deck, so without it they often can't reach each other in melee (fighting from a ship still needs COMBAT_ALLOWHITFROMSHIP). The longer reaches (RANGE of the char or of the weapon) are kept, NPCs on either side move in only up to this distance, and FIGHTRANGE now gives the reach against the current fight target.
+
+22-12-2026, Mulambo
+- Fixed: Archery resetting swing state with `COMBAT_STAYINRANGE` + `COMBAT_SWING_NORANGE` ini settings (#820)
+
+22-12-2026, nightNR (!!! DP ONLY !!!)
 - Fixed: a NPC stood still after a breath, a throw or a spell until somebody damaged it or its stamina was full again (mostly dragons). The skill is reset to SKILL_NONE at the end of these actions and the NPC kept the target, but without an active fight skill it didn't chase it. Now it goes back to its weapon skill against the same target.
 - Fixed: a NPC with a spellbook but without MAGERY and with a low INT kept away from its target instead of attacking it: it always failed the roll to cast a spell and backed off as a caster. Now only a NPC with at least 30.0 MAGERY backs off after a failed roll, the others fight with their weapon.

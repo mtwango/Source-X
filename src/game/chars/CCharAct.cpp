@@ -4491,7 +4491,19 @@ CChar::DeathRequestResult CChar::Death()
 	int iKillers = 0;
 	CChar * pKiller = nullptr;
 	tchar * pszKillStr = Str_GetTemp();
-	int iKillStrLen = snprintf( pszKillStr, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_MSG_KILLED_BY), (m_pPlayer)? 'P':'N', GetNameWithoutIncognito() );
+    constexpr int iKillStrCap = static_cast<int>(Str_TempLength());
+    int iKillStrLen = 0;
+    int iWritten = snprintf(pszKillStr, iKillStrCap, g_Cfg.GetDefaultMsg(DEFMSG_MSG_KILLED_BY), (m_pPlayer) ? 'P' : 'N', GetNameWithoutIncognito());
+    // Check the length, so we don't overflow.
+    if (iWritten >= iKillStrCap)
+    {
+        iKillStrLen = iKillStrCap;
+    }
+    else if (iWritten > 0)
+    {
+        iKillStrLen = iWritten;
+    }
+
 	for ( size_t count = 0; count < m_lastAttackers.size(); ++count )
 	{
 		pKiller = CUID::CharFindFromUID(m_lastAttackers[count].charUID);
@@ -4507,11 +4519,27 @@ CChar::DeathRequestResult CChar::Death()
 
 			pKiller->Noto_Kill( this, GetAttackersCount() );
 
-			iKillStrLen += snprintf(
-				pszKillStr + iKillStrLen, Str_TempLength() - iKillStrLen,
-				"%s%c'%s'.",
-                iKillers ? ", " : "",
-                (pKiller->m_pPlayer) ? 'P':'N', pKiller->GetNameWithoutIncognito() );
+		    // Always check the length before adding another name, we are limited by the buffer size.
+		    if (iKillStrLen < iKillStrCap)
+		    {
+		        const int iRemaining = iKillStrCap - iKillStrLen;
+		        iWritten = snprintf(pszKillStr + iKillStrLen, iRemaining, "%s%c'%s'.", iKillers ? ", " : "", (pKiller->m_pPlayer) ? 'P' : 'N', pKiller->GetNameWithoutIncognito());
+		        // Invalid value, or too long: don't add any more names.
+		        // No break: the other killers still need their @Kill and Noto_Kill, only the log line is full.
+		        if (iWritten < 0)
+		        {
+		            pszKillStr[iKillStrLen] = '\0';  // Drop whatever the failed call may have left.
+		            iKillStrLen = iKillStrCap;
+		        }
+		        else if (iWritten >= iRemaining)
+		        {
+		            iKillStrLen = iKillStrCap;
+		        }
+		        else
+		        {
+		            iKillStrLen += iWritten;
+		        }
+		    }
 
 			++iKillers;
 		}
@@ -5042,9 +5070,14 @@ TRIGRET_TYPE CChar::CheckLocationEffects(bool fStanding)
         }
         else if (g_Cfg.IsSkillFlag(iSkillActive, SKF_FIGHT) && g_Cfg.IsSkillFlag(iSkillActive, SKF_RANGED) && !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE))
         {
-            // Keep timer active holding the swing action until the char stops moving
-            if (m_atFight.m_iWarSwingState != WAR_SWING_SWINGING) {
-                m_atFight.m_iWarSwingState = WAR_SWING_EQUIPPING;
+            // Moving prevents shooting, but must NOT reset the swing built up so far. Only abort a swing animation that is already in progress; keep the stored swing (READY).
+            if (m_atFight.m_iWarSwingState == WAR_SWING_SWINGING)
+            {
+                m_atFight.m_iWarSwingState = WAR_SWING_READY;
+            }
+            // Keep timer active holding the swing action until the char stops moving.
+            if (_GetTimerDAdjusted() < 1)
+            {
                 _SetTimeoutD(1);
             }
         }
@@ -5470,6 +5503,12 @@ bool CChar::MoveToChar(const CPointMap& pt, bool fStanding, bool fCheckLocationE
 		CSector *pSector = pt.GetSector();
 		if ( !pSector )
 			return false;
+
+	    // Check if I was disconnected in this sector and if not, update my save status, so I won't be missed during the worldsave.
+	    if (!pSector->IsCharDisconnectedIn(this))
+	    {
+	        pSector->CheckSaveParity(this);
+	    }
 
 		// We cannot put this char in non-disconnect state
 

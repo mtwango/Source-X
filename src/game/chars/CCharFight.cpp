@@ -1679,8 +1679,26 @@ int CChar::Fight_CalcRange( CItem * pWeapon ) const
 {
 	ADDTOCALLSTACK("CChar::Fight_CalcRange");
 
-	const int iCharRange = GetRangeH();
+	int iCharRange = GetRangeH();
 	const int iWeaponRange = pWeapon ? pWeapon->GetRangeH() : 0;
+
+	// Fights between a ship and the sea (they need COMBAT_ALLOWHITFROMSHIP): the hull keeps a swimming creature away
+	//  from who stands on the deck. When one of the two is on a ship and the other is an NPC able to swim outside of it,
+	//  the reach of both is at least CombatShipSeaRange tiles (0 = disabled). The other one is my current fight target.
+	const int iShipSeaRange = g_Cfg.m_iCombatShipSeaRange;
+	const CChar* pCharTarg = ((iShipSeaRange > 0) && (iCharRange < iShipSeaRange)) ? m_Fight_Targ_UID.CharFind() : nullptr;
+	if ( pCharTarg != nullptr )
+	{
+		const bool fMeOnShip = m_pArea && m_pArea->IsFlag(REGION_FLAG_SHIP);
+		const bool fTargOnShip = pCharTarg->m_pArea && pCharTarg->m_pArea->IsFlag(REGION_FLAG_SHIP);
+		if ( fMeOnShip != fTargOnShip )
+		{
+			const CChar* pCharSea = fMeOnShip ? pCharTarg : this;
+			if ( pCharSea->m_pNPC && pCharSea->Can(CAN_C_SWIM) )
+				iCharRange = iShipSeaRange;
+		}
+	}
+
 	return ( maximum(iCharRange , iWeaponRange) );
 }
 
@@ -1883,12 +1901,18 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
 			SysMessageDefault(DEFMSG_ITEMUSE_BOW_SHIELD);
 			return WAR_SWING_INVALID;
 		}
-		else if ( !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE) )
+
+	    if (( !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE) ) && (m_pClient))
 		{
-			// Only start the swing this much tenths of second after the char stopped moving.
-			//  (Values changed between expansions. SE:0,25s / AOS:0,5s / pre-AOS:1,0s)
-			if ( m_pClient && ( (CWorldGameTime::GetCurrentTime().GetTimeDiff(m_pClient->m_timeLastEventWalk) / MSECS_PER_TENTH) < g_Cfg.m_iCombatArcheryMovementDelay) && m_atFight.m_iWarSwingState != WAR_SWING_SWINGING)
-				return WAR_SWING_EQUIPPING;
+		    // Only start the swing this many tenths of a second after the char stopped moving.
+		    const int64 iLastWalk = CWorldGameTime::GetCurrentTime().GetTimeDiff(m_pClient->m_timeLastEventWalk) / MSECS_PER_TENTH;
+		    // Let recoil keep building while moving (EQUIPPING falls through to the recoil branch below).
+		    // READY/SWINGING can't proceed to the shot yet: hold the stored swing instead of resetting it.
+		    if ((iLastWalk < g_Cfg.m_iCombatArcheryMovementDelay) && (m_atFight.m_iWarSwingState != WAR_SWING_EQUIPPING))
+		    {
+		        _SetTimeoutD(static_cast<int>(g_Cfg.m_iCombatArcheryMovementDelay - iLastWalk));
+		        return WAR_SWING_READY;
+		    }
 		}
 
         if ( pWeapon )

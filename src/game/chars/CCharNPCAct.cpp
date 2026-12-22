@@ -2281,20 +2281,21 @@ void CChar::NPC_OnTickAction()
 		switch ( iSkillActive )
 		{
 		    case SKILL_NONE:
+		        // After a spell, a breath or a throw the skill is reset to SKILL_NONE: go back to the weapon skill against the same target.
+		        // Without an active fight skill NPC_Act_Follow doesn't chase the fight target, and the NPC would just stand there.
+		        EXC_SET_BLOCK("fight: Skill_None");
 		        if (IsStatFlag(STATF_WAR) && m_Fight_Targ_UID.IsValidUID())
 		        {
-		            // After spell fail/finish the skill can be reset to SKILL_NONE.
-		            // Keep combat logic running instead of dropping to idle/wander.
-		            EXC_SET_BLOCK("fight: Skill_None");
-		            fSkillFight = true;
-		            NPC_Act_Fight();
+		            // Even if this target is refused, Fight_Attack can have switched to another one.
+		            if (Fight_Attack(m_Fight_Targ_UID.CharFind()) || Fight_IsActive())
+		                break;
+		            if (!m_Fight_Targ_UID.CharFind())
+		                Fight_ClearAll();	// nobody left to fight
 		        }
-		        else
-		        {
-		            // We should try to do something new.
-		            EXC_SET_BLOCK("idle: Skill_None");
-		            NPC_Act_Idle();
-		        }
+
+		        // We should try to do something new.
+		        EXC_SET_BLOCK("idle: Skill_None");
+		        NPC_Act_Idle();
 				break;
 
 			case SKILL_STEALTH:

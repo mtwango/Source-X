@@ -199,8 +199,8 @@ bool CChar::NPC_FightMagery(CChar * pChar)
     if (g_Rand.GetVal(iChance) < 400)
     {
         // we failed this test, but we could be casting next time
-        // back off from the target a bit
-        if (uiMana > (uiStatInt / 3) && g_Rand.GetVal(uiStatInt))
+        // back off from the target a bit (only a real caster: the others would keep away without ever casting)
+        if ((iSkillVal >= 300) && uiMana > (uiStatInt / 3) && g_Rand.GetVal(uiStatInt))
         {
             if (iDist < 4 || iDist > 8)	// Here is fine?
                 NPC_Act_Follow(false, g_Rand.GetVal(3) + 2, true);

@@ -3,6 +3,7 @@
 #ifdef WINDOWS_CRASH_DUMP
 
 #include "../CLog.h"
+#include "../CScript.h"
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -127,6 +128,14 @@ static DWORD WINAPI DumpThread(LPVOID) noexcept
         (ullong)((size_t)pRecord->ExceptionAddress - (size_t)hModule), s_dwCrashThreadId,
         fDumped ? "Crash dump: " : "The crash dump can't be written.", fDumped ? szPath : "");
     g_Log.Flush();
+
+    // The innermost script which was being run (or loaded), by any thread. Its data may be corrupted, so it's logged on its own.
+    if (const CScript* pScript = g_Log.GetScriptContext())
+    {
+        const int iLine = pScript->GetContext().m_iLineNum;
+        g_Log.Event(LOGL_FATAL | LOGM_NOCONTEXT, "Script being run: %s, line %d.\n", pScript->GetFilePath(), iLine);
+        g_Log.Flush();
+    }
     SetEvent(s_hEventLogged);
     return 0;
 }

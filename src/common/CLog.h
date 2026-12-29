@@ -102,6 +102,7 @@ public:
 
 protected:	const CScript * _SetScriptContext( const CScript * pScriptContext );
 public:     const CScript * SetScriptContext( const CScript * pScriptContext );
+            const CScript * GetScriptContext() const noexcept { return m_pScriptContext; }  // Without locks: it's for the crash handler.
 protected:  const CScriptObj * _SetObjectContext( const CScriptObj * pObjectContext );
 public:	    const CScriptObj * SetObjectContext( const CScriptObj * pObjectContext );
 

@@ -1,48 +1,35 @@
-#ifdef WINDOWS_SHOULD_EMIT_CRASH_DUMP
+/**
+* @file crashdump.h
+* @brief Windows (MSVC): writes a crash dump when the server is about to be closed by the system for a crash.
+*/
+
+#ifndef _INC_CRASHDUMP_H
 #define _INC_CRASHDUMP_H
 
-#include <cstdio>
-
-// TODO: enable creation of the crash dump also for mingw, since it can manage windows structured exceptions.
-
-#ifndef WIN32_LEAN_AND_MEAN
-	#define WIN32_LEAN_AND_MEAN	// include just windows.h without the other winapi headers, we'll add them manually when needed
+#if defined(_WIN32) && defined(_MSC_VER)
+#   define WINDOWS_CRASH_DUMP 1
 #endif
-#include <windows.h>
 
-#ifdef __MINGW32__
-	#include "mingwdbghelp.h"
-#else  // !__MINGW32__
-	#pragma warning(disable:4091)
-	#include <dbghelp.h>
-	#pragma warning(default:4091)
-#endif  // __MINGW32__
-
-typedef BOOL (WINAPI *MINIDUMPWRITEDUMP)(HANDLE hProcess,
-										 DWORD dwPid,
-										 HANDLE hFile,
-										 MINIDUMP_TYPE DumpType,
-										 CONST PMINIDUMP_EXCEPTION_INFORMATION ExceptionParam,
-										 CONST PMINIDUMP_USER_STREAM_INFORMATION UserStreamParam,
-										 CONST PMINIDUMP_CALLBACK_INFORMATION CallbackParam);
-class CrashDump
+/*
+* The crashes which aren't C++ exceptions (access violation, stack overflow, heap corruption...) and the calls to abort()
+* (i.e. an exception thrown by a noexcept function) close the process. Before that, a dump (sphereCrash_date_time.dmp) is
+* written in the logs folder and the crash is logged. The dump is read by a debugger, with the .pdb file of the same build.
+* It doesn't slow down the server: nothing is executed until there's a crash (only a comparison for each exception).
+*
+* Not caught, since the system closes the process at once: buffer overrun on the stack detected by the compiler checks (/GS).
+*/
+namespace CrashDump
 {
-	private:
-		static bool m_fEnabled;
-		static HMODULE m_hDll;
-		static MINIDUMPWRITEDUMP m_tDumpFunction;
+#ifdef WINDOWS_CRASH_DUMP
+    // Process-wide, to be called once, as soon as possible.
+    void Install() noexcept;
 
-	public:
-		static void StartCrashDump( DWORD , DWORD , struct _EXCEPTION_POINTERS* );
-		static bool IsEnabled();
-		static void Enable();
-		static void Disable();
-
-	private:
-		CrashDump(void);
-		CrashDump(const CrashDump& copy);
-		CrashDump& operator=(const CrashDump& other);
-};
-
-
+    // To be called by each thread at its start: keeps some stack free, to be able to handle a stack overflow.
+    void ReserveThreadStack() noexcept;
+#else
+    inline void Install() noexcept {}
+    inline void ReserveThreadStack() noexcept {}
 #endif
+}
+
+#endif // _INC_CRASHDUMP_H

@@ -6,6 +6,7 @@
 //#include "../common/CException.h" // included in the precompiled header
 //#include "../common/CExpression.h" // included in the precompiled header
 #include "../common/sphereversion.h"
+#include "../common/crashdump/crashdump.h"
 #include "../common/CLog.h"
 #include "../game/CObjBase.h"
 #include "../game/CServer.h"
@@ -460,6 +461,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 #endif
 {
 	UnreferencedParameter(hPrevInstance);
+    CrashDump::Install();
 #ifdef UNIT_TESTING
     // The unit tests need neither the .ini nor the window. The CRT has the command line split as main() gets it.
     return Sphere_MainEntryPoint(__argc, __argv);

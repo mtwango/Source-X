@@ -9,21 +9,6 @@
 //#include "../sphere/threads.h"
 #include "CLog.h"
 
-#if defined(_WIN32) && (defined(MSVC_COMPILER) || (defined(__MINGW32__) && defined(__SEH__)))
-#   define WINDOWS_HAS_SEH 1
-#endif
-
-#if defined(WINDOWS_HAS_SEH) && defined(WINDOWS_GENERATE_CRASHDUMP)
-// We don't want this for Release build because, in order to call _set_se_translator, we should set the /EHa
-//	compiler flag, which slows down code a bit.
-#   define WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS 1
-//#endif
-
-//2#if defined(WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS) && defined(WINDOWS_GENERATE_CRASHDUMP)
-// Also, the crash dump generating code works only when Structured Exception Handling is enabled
-#   define WINDOWS_SHOULD_EMIT_CRASH_DUMP 1
-#endif
-
 // -------------------------------------------------------------------
 // -------------------------------------------------------------------
 
@@ -33,9 +18,6 @@ extern "C"
 }
 
 void SetPurecallHandler();
-#ifdef WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS
-void SetWindowsStructuredExceptionTranslator();
-#endif
 
 #ifndef _WIN32
     void SetUnixSignals( bool );
@@ -92,22 +74,6 @@ public:
 public:
 	virtual bool GetErrorMessage(lptstr lpszError, uint uiMaxError ) const override;
 };
-
-#ifdef WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS
-	// Catch and get details on the system exceptions.
-	class CWinStructuredException : public CSError
-	{
-	public:
-		static const char *m_sClassName;
-		const size_t m_pAddress;
-
-        CWinStructuredException(uint uCode, size_t pAddress);
-		virtual ~CWinStructuredException();
-        CWinStructuredException& operator=(const CWinStructuredException& other) = delete;
-
-		virtual bool GetErrorMessage(lptstr lpszError, uint nMaxError) const override;
-	};
-#endif
 
 
 // -------------------------------------------------------------------

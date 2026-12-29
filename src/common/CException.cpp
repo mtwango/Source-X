@@ -1,10 +1,6 @@
 
 //#include "CException.h" // included in the precompiled header
 
-#ifdef WINDOWS_SHOULD_EMIT_CRASH_DUMP
-#include "crashdump/crashdump.h"
-#endif
-
 #ifndef _WIN32
 #include <sys/wait.h>
 #include <signal.h>
@@ -173,42 +169,6 @@ bool CAssert::GetErrorMessage(lptstr lpszError, uint uiMaxError) const
 // --------------------------------------------------------------------------------
 // --------------------------------------------------------------------------------
 
-#ifdef WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS
-
-CWinStructuredException::CWinStructuredException(uint uCode, size_t pAddress) :
-	CSError(LOGL_CRIT, uCode, "Exception"), m_pAddress(pAddress)
-{
-}
-
-CWinStructuredException::~CWinStructuredException()
-{
-}
-
-bool CWinStructuredException::GetErrorMessage(lptstr lpszError, uint uiMaxError) const
-{
-	lpctstr zMsg;
-	switch ( m_hError )
-	{
-		case STATUS_BREAKPOINT:				zMsg = "Breakpoint";				break;
-		case STATUS_ACCESS_VIOLATION:		zMsg = "Access Violation";			break;
-		case STATUS_FLOAT_DIVIDE_BY_ZERO:	zMsg = "Float: Divide by Zero";		break;
-		case STATUS_INTEGER_DIVIDE_BY_ZERO:	zMsg = "Integer: Divide by Zero";	break;
-		case STATUS_STACK_OVERFLOW:			zMsg = "Stack Overflow";			break;
-		default:
-			snprintf(lpszError, uiMaxError, "code=0x%x, (0x%" PRIxSIZE_T ")", m_hError, m_pAddress);
-			return true;
-	}
-
-	snprintf(lpszError, uiMaxError, "\"%s\" (0x%" PRIxSIZE_T ")", zMsg, m_pAddress);
-	return true;
-}
-
-#endif
-
-// --------------------------------------------------------------------------------
-// --------------------------------------------------------------------------------
-// --------------------------------------------------------------------------------
-
 [[noreturn]]
 void Assert_Fail( lpctstr pExp, lpctstr pFile, long long llLine )
 {
@@ -234,30 +194,6 @@ void SetPurecallHandler()
 	std::set_terminate(Sphere_Purecall_Handler);
 #endif
 }
-
-#ifdef WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS
-static void SPHERE_CDECL Sphere_Structured_Exception_Windows( unsigned int id, struct _EXCEPTION_POINTERS* pData )
-{
-#   ifdef WINDOWS_SHOULD_EMIT_CRASH_DUMP
-	if ( CrashDump::IsEnabled() )
-		CrashDump::StartCrashDump(GetCurrentProcessId(), GetCurrentThreadId(), pData);
-#   endif
-
-	// WIN32 gets an exception.
-	size_t pCodeStart = (size_t)(byte *) &globalstartsymbol;	// sync up to my MAP file.
-
-	size_t pAddr = (size_t)pData->ExceptionRecord->ExceptionAddress;
-	pAddr -= pCodeStart;
-
-    throw CWinStructuredException(id, pAddr);
-}
-
-void SetWindowsStructuredExceptionTranslator()
-{
-    // Process-wide, no need to call this on each thread.
-    _set_se_translator( Sphere_Structured_Exception_Windows );
-}
-#endif
 
 #ifndef _WIN32
 // Signal handlers may run on any thread, interrupting any code, also while it holds a lock (e.g. the log one, which isn't

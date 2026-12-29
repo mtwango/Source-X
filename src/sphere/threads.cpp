@@ -24,6 +24,7 @@
 #include "../common/sphere_library/sresetevents.h"
 #include "../common/sphere_library/sstringobjs.h"
 //#include "../common/basic_threading.h"
+#include "../common/crashdump/crashdump.h"
 #include "../common/CLog.h"
 #include "../game/CServer.h"
 
@@ -687,6 +688,7 @@ SPHERE_THREADENTRY_RETNTYPE SPHERE_THREADENTRY_CALLTYPE AbstractThread::runner(v
     auto* caller = reinterpret_cast<AbstractThread*>(callerThread);
     if (caller)
     {
+        CrashDump::ReserveThreadStack();
         caller->run();
         caller->terminate(true);
     }

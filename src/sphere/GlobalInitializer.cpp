@@ -52,10 +52,6 @@ GlobalInitializer::GlobalInitializer()
 
     //--- Exception handling
 
-    #ifdef WINDOWS_SPHERE_SHOULD_HANDLE_STRUCTURED_EXCEPTIONS
-    SetWindowsStructuredExceptionTranslator();
-    #endif
-
     // Set function to handle the invalid case where a pure virtual function is called.
     SetPurecallHandler();
 

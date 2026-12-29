@@ -114,11 +114,7 @@ function(toolchain_exe_stuff)
         set(local_msvc_cmdline_runtime_lib_debug /MDd)
         set(local_msvc_cmdline_runtime_lib_nondebug /MD)
     endif()
-    if(WIN_GENERATE_CRASHDUMP)
-        set(local_msvc_cmdline_exception_handler /EHa)
-    else()
-        set(local_msvc_exception_handler /EHsc)
-    endif()
+    set(local_msvc_exception_handler /EHsc)
 
     # gersemi: off
     target_compile_options(spheresvr PRIVATE
@@ -129,7 +125,7 @@ function(toolchain_exe_stuff)
             ${local_msvc_exception_handler}
             /Oy /GL /GA /Gw /Gy /GF
             $<IF:$<BOOL:${ENABLED_SANITIZER}>,/O1,/O2>
-            $<$<OR:$<BOOL:${ENABLED_SANITIZER}>,$<BOOL:${FORCE_DEBUG_INFO}>>:/Zi>
+            /Zi # .pdb file, needed to read the crash dumps. It does not change the code.
         >
 
         $<$<CONFIG:Nightly>:
@@ -137,7 +133,7 @@ function(toolchain_exe_stuff)
             ${local_msvc_exception_handler}
             /Oy /GL /GA /Gw /Gy /GF
             $<IF:$<BOOL:${ENABLED_SANITIZER}>,/O1,/O2>
-            $<$<OR:$<BOOL:${ENABLED_SANITIZER}>,$<BOOL:${FORCE_DEBUG_INFO}>>:/Zi>
+            /Zi # .pdb file, needed to read the crash dumps. It does not change the code.
         >
 
         $<$<CONFIG:Debug>:
@@ -163,8 +159,8 @@ function(toolchain_exe_stuff)
     # gersemi: off
     target_link_options(spheresvr PRIVATE
         /WX     # treat all warnings as errors
-        $<$<CONFIG:Release>: ${EXE_LINKER_EXTRA} /NODEFAULTLIB:libcmtd /OPT:REF,ICF       /LTCG     /INCREMENTAL:NO>
-        $<$<CONFIG:Nightly>: ${EXE_LINKER_EXTRA} /NODEFAULTLIB:libcmtd /OPT:REF,ICF       /LTCG     /INCREMENTAL:NO>
+        $<$<CONFIG:Release>: ${EXE_LINKER_EXTRA} /NODEFAULTLIB:libcmtd /DEBUG /PDBALTPATH:SphereSvrX${ARCH_BITS}_release.pdb /OPT:REF,ICF /LTCG     /INCREMENTAL:NO>
+        $<$<CONFIG:Nightly>: ${EXE_LINKER_EXTRA} /NODEFAULTLIB:libcmtd /DEBUG /PDBALTPATH:SphereSvrX${ARCH_BITS}_nightly.pdb /OPT:REF,ICF /LTCG     /INCREMENTAL:NO>
         $<$<CONFIG:Debug>:   ${EXE_LINKER_EXTRA} /NODEFAULTLIB:libcmt  /SAFESEH:NO /DEBUG /LTCG:OFF
             $<IF:$<BOOL:${ENABLED_SANITIZER}>,/INCREMENTAL:NO /EDITANDCONTINUE:NO,/INCREMENTAL /EDITANDCONTINUE> >
     )
@@ -202,8 +198,6 @@ function(toolchain_exe_stuff)
                 _DEBUG
                 THREAD_TRACK_CALLSTACK
                 _PACKETDUMP>
-            $<$<BOOL:${WIN_GENERATE_CRASHDUMP}>:
-                WINDOWS_GENERATE_CRASHDUMP>
     )
     #gersemi: on
 

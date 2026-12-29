@@ -8,10 +8,6 @@
     #include <csignal>          // SIGHUP
 #endif
 
-#if defined(_WIN32) && !defined(_DEBUG)
-	#include "../common/crashdump/crashdump.h"
-#endif
-
 #include "../common/sphere_library/sstring.h"
 #include "../common/sphere_library/snetwork.h"
 #include "../common/crypto/CCryptoKeyCalc.h"
@@ -2335,9 +2331,6 @@ bool CServer::CommandLinePreLoad( int argc, tchar * argv[] )
                     "-C do not use colored console output (default: on).\n"
 #endif
                     "-D Dump global variable DEFNAMEs to defs.txt.\n"
-#if defined(_WIN32) && !defined(_DEBUG)
-                    "-E Enable the CrashDumper.\n"
-#endif
                     "-Gpath/to/saves/ Defrags sphere saves.\n"
 					"-I=/path/to/ini/ Directory with ini files.\n"
 #ifdef _WIN32
@@ -2451,15 +2444,6 @@ bool CServer::CommandLinePostLoad( int argc, tchar * argv[] )
                     }
 				}
 				continue;
-#if defined(_WIN32) && !defined(_DEBUG) && defined(WINDOWS_GENERATE_CRASHDUMP)
-			case 'E':
-				CrashDump::Enable();
-				if (CrashDump::IsEnabled())
-					PrintStr("Crash dump enabled\n");
-				else
-					PrintStr("Crash dump NOT enabled.\n");
-				continue;
-#endif
 			case 'O':
 				if ( g_Log.Open(pArg+1, OF_SHARE_DENY_WRITE|OF_READWRITE|OF_TEXT) )
 					g_Log.m_fLockOpen = true;

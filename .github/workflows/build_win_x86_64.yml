@@ -53,6 +53,16 @@ jobs:
         name: Build-win-x86_64
         path: SphereSvrX-win-x86_64-nightly.zip
         overwrite: true
+    # Needed to read the crash dumps written by this build
+    - name: Upload debug symbols
+      if: contains(fromJson('["master", "main", "dev", "dark-paradise"]'), github.ref_name) || github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      env:
+         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        name: Build-win-x86_64-pdb
+        path: ./bin-x86_64/Nightly/SphereSvrX64_nightly.pdb
+        overwrite: true
 
   upload_github_release:
     needs: windows-x86_64

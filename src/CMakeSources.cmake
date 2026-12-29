@@ -219,7 +219,6 @@ set(crashdump_S
 )
 set(crashdump_H
     src/common/crashdump/crashdump.h
-    src/common/crashdump/mingwdbghelp.h
 )
 source_group(common\\crashdump FILES ${crashdump_H} ${crashdump_S})
 

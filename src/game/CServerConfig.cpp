@@ -119,6 +119,7 @@ CServerConfig::CServerConfig()
     _iMaxShipsAccount = 1;
     _iMaxShipsGuild = 1;
     _iMaxShipsPlayer = 1;
+    _uiHideHouseInside = 0;
 
 	// Save
 	m_iSaveNPCSkills			= 10;
@@ -590,6 +591,7 @@ enum RC_TYPE
 	RC_GUILDS,
 	RC_HEARALL,
 	RC_HELPINGCRIMINALSISACRIME,// m_fHelpingCriminalsIsACrime
+    RC_HIDEHOUSEINSIDE,         // _uiHideHouseInside
 	RC_HITPOINTPERCENTONREZ,	// m_iHitpointPercentOnRez
 	RC_HITSHUNGERLOSS,			// m_iHitsHungerLoss
 	RC_HITSUPDATERATE,
@@ -892,6 +894,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
     { "GUILDS",					{ ELEM_VOID,	0												}},
     { "HEARALL",				{ ELEM_VOID,	0												}},
     { "HELPINGCRIMINALSISACRIME",{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fHelpingCriminalsIsACrime)	}},
+    { "HIDEHOUSEINSIDE",        { ELEM_MASK_INT,static_cast<uint>OFFSETOF(CServerConfig,_uiHideHouseInside)     }},
     { "HITPOINTPERCENTONREZ",	{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iHitpointPercentOnRez) }},
     { "HITSHUNGERLOSS",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iHitsHungerLoss)		}},
     { "HITSUPDATERATE",			{ ELEM_VOID,	0												}},

@@ -9,9 +9,11 @@
 #include "../common/resource/CResourceRef.h"
 #include "../common/CVarDefMap.h"
 #include "CRegionBase.h"
+#include <memory>
 
 
 class CItemMulti;
+class CMapHouses;
 
 enum RTRIG_TYPE
 {
@@ -53,11 +55,13 @@ private:
 #define REGION_FLAG_ARENA			        0x0010000	// Anything goes. no murder counts or crimes.
 #define REGION_FLAG_NOMINING                0x0020000    // Can't use mining in this region.
 #define REGION_FLAG_WALK_NOBLOCKHEIGHT      0x0040000    // Ignore char height for walkchecks inside this area.
+#define REGION_FLAG_HIDEHOUSEINSIDE         0x0080000    // The inside of the houses in this area is hidden to who is outside (sphere.ini HideHouseInside).
 #define REGION_FLAG_INHERIT_PARENT_EVENTS	0x0100000
 #define REGION_FLAG_INHERIT_PARENT_FLAGS	0x00200000
 #define REGION_FLAG_INHERIT_PARENT_TAGS		0x00400000
 
 	dword m_dwFlags;
+    mutable std::unique_ptr<CMapHouses> _pMapHouses;  // Made when needed by GetMapHouseAt.
 
 public:
 	static const char *m_sClassName;
@@ -141,6 +145,12 @@ public:
     void UnRealizeRegion();
 
 	virtual bool AddRegionRect( const CRectMap & rect ) override;
+
+    /*
+    * @brief Is there, at this point, the inside of a house which is part of the map?
+    * @return 0 = no, otherwise the number of the house in this region.
+    */
+    ushort GetMapHouseAt( const CPointMap & pt ) const;
     bool SetRegionRect( const CRectMap & rect );
 
     inline dword GetRegionFlags() const noexcept

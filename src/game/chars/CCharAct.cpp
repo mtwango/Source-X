@@ -25,6 +25,7 @@
 #include "../triggers.h"
 #include "CChar.h"
 #include "CCharNPC.h"
+#include <optional>
 
 
 // "GONAME", "GOTYPE", "GOCHAR"
@@ -2539,6 +2540,14 @@ void CChar::UpdateMove( const CPointMap & ptOld, CClient * pExcludeClient, bool 
     }
 
 	EXC_SET_BLOCK("FOR LOOP");
+	// The house i was in and the one i'm in, looked for only once and only if there's someone near.
+	std::optional<CHidingHouse> houseOld, houseNew;
+	if ( !(g_Cfg._uiHideHouseInside & HIDEHOUSE_INSIDE) )
+	{
+		houseOld.emplace();
+		houseNew.emplace();
+	}
+
 	ClientIterator it;
 	for ( CClient* pClient = it.next(); pClient != nullptr; pClient = it.next() )
 	{
@@ -2558,8 +2567,17 @@ void CChar::UpdateMove( const CPointMap & ptOld, CClient * pExcludeClient, bool 
 			continue;
 
 		bool fCouldSee = (ptOld.GetDistSight(pChar->GetTopPoint()) <= pChar->GetVisualRange());
+		if ( fCouldSee )
+		{
+			if ( !houseOld )
+				houseOld = GetHidingHouseAround(ptOld);
+			if ( houseOld->IsValid() && pChar->IsHiddenInHouse(this, *houseOld, GetHidingHouseAround(pChar->GetTopPoint())) )
+				fCouldSee = false;
+		}
 		EXC_SET_BLOCK("CanSee");
-		if ( !pClient->CanSee(this) )
+		if ( !houseNew && (pChar->GetTopDistSight(this) <= pChar->GetVisualRange()) )
+			houseNew = GetHidingHouseAround(GetTopPoint());
+		if ( !pClient->CanSee(this, houseNew ? &*houseNew : nullptr) )
 		{
 			if ( fCouldSee )
 			{

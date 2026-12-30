@@ -715,6 +715,14 @@ bool CChar::CanSeeLOS( const CObjBaseTemplate *pObj, word wFlags, bool bCombatCh
 	if ( !pObj )
 		return false;
 
+	if ( (g_Cfg._uiHideHouseInside & HIDEHOUSE_NOTARGET) && IsClientActive() && !IsPriv(PRIV_GM) && pObj->IsChar() )
+	{
+		// I'm inside a house, a player outside can't see me: i can't target him either.
+		const CChar *pCharTarg = static_cast<const CChar*>(pObj);
+		if ( pCharTarg->IsHiddenInHouse(this, GetTopPoint(), pCharTarg->GetTopPoint()) )
+			return false;
+	}
+
 	if ( (m_pPlayer && (g_Cfg.m_iAdvancedLos & ADVANCEDLOS_PLAYER)) || (m_pNPC && (g_Cfg.m_iAdvancedLos & ADVANCEDLOS_NPC)) )
 	{
 		CPointMap pt = pObj->GetTopPoint();

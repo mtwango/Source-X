@@ -403,7 +403,7 @@ void CClient::Announce( bool fArrive ) const
 
 ////////////////////////////////////////////////////
 
-bool CClient::CanSee( const CObjBaseTemplate * pObj ) const
+bool CClient::CanSee( const CObjBaseTemplate * pObj, const CHidingHouse * pHouseTop ) const
 {
 	ADDTOCALLSTACK("CClient::CanSee");
 	// Can player see item b
@@ -422,7 +422,7 @@ bool CClient::CanSee( const CObjBaseTemplate * pObj ) const
                 return false;
         }
 	}
-	return m_pChar->CanSee( pObj );
+	return m_pChar->CanSee( pObj, pHouseTop );
 }
 
 bool CClient::CanHear( const CObjBaseTemplate * pSrc, TALKMODE_TYPE mode ) const

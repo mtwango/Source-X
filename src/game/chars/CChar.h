@@ -57,6 +57,23 @@ enum WAR_SWING_TYPE	: int // m_Act_War_Swing_State
     WAR_SWING_EQUIPPING_NOWAIT = 10 // Special return value for CChar::Fight_Hit, DON'T USE IT IN SCRIPTS!
 };
 
+// The house a point is inside of: a multi (see CUOMulti::IsInside) or one which is part of the map (see CMapHouses).
+struct CHidingHouse
+{
+    const CItem* _pMulti = nullptr;
+    const CRegion* _pRegion = nullptr;  // The region of the multi, or the area with the house of the map.
+    ushort _uiMapHouse = 0;             // For the houses of the map: their number in the area.
+
+    bool IsValid() const noexcept
+    {
+        return _pMulti || _uiMapHouse;
+    }
+    bool operator==(const CHidingHouse& other) const noexcept = default;
+
+    // Fast check on the tile only: if false, the point is certainly not inside of this house.
+    bool CanContain(const CPointMap& pt) const;
+};
+
 class CChar : public CObjBase, public CContainer, public CTextConsole
 {
 	// RES_WORLDCHAR
@@ -419,7 +436,21 @@ public:		void  StatFlag_Mod(uint64 uiStatFlag, bool fMod) noexcept;
 
 	bool CanSeeAsDead( const CChar * pChar = nullptr ) const;
 	bool CanSeeInContainer( const CItemContainer * pContItem ) const;
-	bool CanSee( const CObjBaseTemplate * pObj ) const;
+	// pHouseTop: the house (see GetHidingHouseAround) where the top level object is, to not look for it again for each viewer.
+	bool CanSee( const CObjBaseTemplate * pObj, const CHidingHouse * pHouseTop = nullptr ) const;
+
+    /*
+    * @brief Is something hidden to me because it's inside a house and i'm not? (sphere.ini HideHouseInside)
+    * @param pObjTop the top level object to see.
+    * @param ptObj where the object is (or was).
+    * @param ptViewer where i am (or i was).
+    */
+    bool IsHiddenInHouse( const CObjBaseTemplate * pObjTop, const CPointMap& ptObj, const CPointMap& ptViewer ) const;
+    // The same, when the houses are already known (the setting has to be checked by the caller).
+    bool IsHiddenInHouse( const CObjBaseTemplate * pObjTop, const CHidingHouse& house, const CHidingHouse& houseViewer ) const;
+
+    // The house, among the ones which hide their inside, this point is inside of.
+    static CHidingHouse GetHidingHouseAround( const CPointMap& pt );
 	bool CanSeeLOS_New_Failed( CPointMap * pptBlock, const CPointMap &ptNow ) const;
     bool CanSeeLOS_New( const CPointMap & pd, CPointMap * pBlock = nullptr, int iMaxDist = UO_MAP_VIEW_SIGHT, word wFlags = 0, bool fCombatCheck = false ) const;
     bool CanSeeLOS( const CPointMap & pd, CPointMap * pBlock = nullptr, int iMaxDist = UO_MAP_VIEW_SIGHT, word wFlags = 0, bool fCombatCheck = false ) const;

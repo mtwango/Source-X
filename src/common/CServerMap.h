@@ -11,6 +11,7 @@
 #include "../game/uo_files/uofiles_types.h"
 #include "sphere_library/CSObjSortArray.h"
 #include "CPointBase.h"
+#include "CRect.h"
 
 
 struct CUOStaticItemRec;
@@ -209,6 +210,12 @@ protected:
 private:
     MULTI_TYPE m_id;
 
+    // For each tile, the Z from where it's inside the building. Built at the first call of IsInside.
+    mutable std::vector<short> m_vInsideZ;
+    mutable CRect m_rectInside;
+
+    void BuildInside() const;
+
 public:
 	static const char *m_sClassName;
 
@@ -235,6 +242,13 @@ public:
         return m_iItemQty;
     }
 	const CUOMultiItemRec_HS * GetItem( size_t i ) const;
+
+    /*
+    * @brief Is a point (relative to the multi) inside the building? It doesn't need a roof.
+    * The inside is made of the tiles with walls or a floor, and of the ones enclosed by them (courtyards).
+    * Outer steps, what is under the eaves or under a balcony are outside.
+    */
+    bool IsInside( int dx, int dy, int dz ) const;
 };
 
 #endif // _INC_CSERVERMAP_H

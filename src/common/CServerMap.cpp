@@ -579,6 +579,7 @@ void CUOMulti::Init()
 }
 void CUOMulti::Release()
 {
+	m_vInsideZ.clear();
 	if ( m_pItems != nullptr )
 	{
 		delete[] m_pItems;
@@ -610,6 +611,78 @@ const CUOMultiItemRec_HS * CUOMulti::GetItem( size_t i ) const
 {
 	ASSERT( i<m_iItemQty );
 	return &m_pItems[i];
+}
+
+void CUOMulti::BuildInside() const
+{
+	ADDTOCALLSTACK("CUOMulti::BuildInside");
+	// Highest Z of the ground floor. What starts above it (balcony) doesn't enclose the tile below.
+	static constexpr short kiGroundFloorMaxZ = 12;
+
+	m_rectInside.SetRectEmpty();
+	for ( uint i = 0; i < m_iItemQty; ++i )
+		m_rectInside.UnionPoint(m_pItems[i].m_dx, m_pItems[i].m_dy);
+	// A free border all around, to reach every side from the first tile.
+	m_rectInside.UnionPoint(m_rectInside.m_left - 1, m_rectInside.m_top - 1);
+	m_rectInside.UnionPoint(m_rectInside.m_right, m_rectInside.m_bottom);
+
+	const int iWidth = m_rectInside.GetWidth();
+	const int iHeight = m_rectInside.GetHeight();
+
+	// Lowest wall or floor of each tile.
+	m_vInsideZ.assign((size_t)iWidth * (size_t)iHeight, INT16_MAX);
+	for ( uint i = 0; i < m_iItemQty; ++i )
+	{
+		const CUOMultiItemRec_HS& item = m_pItems[i];
+		if ( !item.m_visible )
+			continue;
+		const uint64 uiFlags = CUOItemInfo(item.GetDispID()).m_flags;
+		if ( !(uiFlags & (UFLAG1_WALL|UFLAG1_BLOCK|UFLAG2_PLATFORM)) || (uiFlags & (UFLAG2_CLIMBABLE|UFLAG4_ROOF)) )
+			continue;
+		short& iMinZ = m_vInsideZ[(size_t)(item.m_dy - m_rectInside.m_top) * iWidth + (item.m_dx - m_rectInside.m_left)];
+		iMinZ = minimum(iMinZ, item.m_dz);
+	}
+
+	// Walk around the building from a corner: what can't be reached is inside, whatever the height.
+	std::vector<bool> vOutside(m_vInsideZ.size(), false);
+	std::vector<int> vToVisit{0};
+	while ( !vToVisit.empty() )
+	{
+		const int iTile = vToVisit.back();
+		vToVisit.pop_back();
+		if ( vOutside[iTile] || (m_vInsideZ[iTile] <= kiGroundFloorMaxZ) )
+			continue;
+		vOutside[iTile] = true;
+
+		const int x = iTile % iWidth, y = iTile / iWidth;
+		if ( x > 0 )
+			vToVisit.push_back(iTile - 1);
+		if ( x < iWidth - 1 )
+			vToVisit.push_back(iTile + 1);
+		if ( y > 0 )
+			vToVisit.push_back(iTile - iWidth);
+		if ( y < iHeight - 1 )
+			vToVisit.push_back(iTile + iWidth);
+	}
+	for ( size_t i = 0; i < m_vInsideZ.size(); ++i )
+	{
+		if ( !vOutside[i] )
+			m_vInsideZ[i] = INT16_MIN;
+	}
+}
+
+bool CUOMulti::IsInside( int dx, int dy, int dz ) const
+{
+	ADDTOCALLSTACK("CUOMulti::IsInside");
+	if ( m_iItemQty == 0 )
+		return false;
+	if ( m_vInsideZ.empty() )
+		BuildInside();
+
+	if ( !m_rectInside.IsInsideX(dx) || !m_rectInside.IsInsideY(dy) )
+		return false;
+	const short iInsideZ = m_vInsideZ[(size_t)(dy - m_rectInside.m_top) * m_rectInside.GetWidth() + (dx - m_rectInside.m_left)];
+	return (iInsideZ != INT16_MAX) && (dz >= iInsideZ);
 }
 
 size_t CUOMulti::Load(MULTI_TYPE id)

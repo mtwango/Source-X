@@ -25,6 +25,7 @@
 #include "../CWorldSearch.h"
 #include "../triggers.h"
 #include "CItem.h"
+#include <optional>
 #include "CItemCommCrystal.h"
 #include "CItemCorpse.h"
 #include "CItemMap.h"
@@ -4291,13 +4292,31 @@ void CItem::Update(const CClient * pClientExclude)
 	ADDTOCALLSTACK("CItem::Update");
 	// Send this new item to all that can see it.
 
+	// The house where it is, looked for only once and only if there's someone near.
+	const CObjBaseTemplate* pObjTop = GetTopLevelObj();
+	std::optional<CHidingHouse> house;
+	if ( !(g_Cfg._uiHideHouseInside & HIDEHOUSE_INSIDE) )
+		house.emplace();
+
 	ClientIterator it;
 	for (CClient* pClient = it.next(); pClient != nullptr; pClient = it.next())
 	{
 		if ( pClient == pClientExclude )
 			continue;
-		if ( ! pClient->CanSee( this ))
+		const CChar* pChar = pClient->GetChar();
+		const bool fInRange = pChar && (pChar->GetTopPoint().GetDistSight(pObjTop->GetTopPoint()) <= pChar->GetVisualRange());
+		if ( fInRange && !house )
+			house = CChar::GetHidingHouseAround(pObjTop->GetTopPoint());
+		if ( ! pClient->CanSee( this, house ? &*house : nullptr ))
+		{
+			// It could have been moved here from a place where this client saw it.
+			if ( fInRange && IsTopLevel() && house->IsValid() &&
+				pChar->IsHiddenInHouse(this, *house, CChar::GetHidingHouseAround(pChar->GetTopPoint())) )
+			{
+				pClient->addObjectRemove( this );
+			}
 			continue;
+		}
 
 		if ( IsItemEquipped())
 		{

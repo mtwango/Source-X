@@ -1071,8 +1071,98 @@ bool CChar::CanSeeInContainer( const CItemContainer *pContItem ) const
 	return true;
 }
 
+// Only the houses with REGION_FLAG_HIDEHOUSEINSIDE, on the house itself or on the area it stands in.
+bool CHidingHouse::CanContain( const CPointMap& pt ) const
+{
+    if (!_pRegion || !_pRegion->IsInside2d(pt))
+        return false;
+    return _pMulti || (_pRegion->GetMapHouseAt(pt) == _uiMapHouse);
+}
+
+CHidingHouse CChar::GetHidingHouseAround( const CPointMap& pt )
+{
+    ADDTOCALLSTACK("CChar::GetHidingHouseAround");
+    CHidingHouse house;
+    const CRegion* pRegion = pt.GetRegion(REGION_TYPE_HOUSE);
+    if (!pRegion)
+    {
+        const CRegion* pArea = pt.GetRegion(REGION_TYPE_AREA);
+        if (pArea && pArea->IsFlag(REGION_FLAG_HIDEHOUSEINSIDE))
+        {
+            house._uiMapHouse = pArea->GetMapHouseAt(pt);
+            if (house._uiMapHouse)
+                house._pRegion = pArea;
+        }
+        return house;
+    }
+
+    const CItem* pMultiItem = pRegion->GetResourceID().ItemFindFromResource();
+    if (!pMultiItem)
+        return house;
+
+    const CPointMap& ptHouse = pMultiItem->GetTopPoint();
+    if (!pRegion->IsFlag(REGION_FLAG_HIDEHOUSEINSIDE))
+    {
+        // The house doesn't get the flags of the area around it.
+        const CRegion* pArea = ptHouse.GetRegion(REGION_TYPE_AREA);
+        if (!pArea || !pArea->IsFlag(REGION_FLAG_HIDEHOUSEINSIDE))
+            return house;
+    }
+
+    const CUOMulti* pMulti = g_Cfg.GetMultiItemDefs(const_cast<CItem*>(pMultiItem));
+    if (pMulti && pMulti->IsInside(pt.m_x - ptHouse.m_x, pt.m_y - ptHouse.m_y, pt.m_z - ptHouse.m_z))
+    {
+        house._pMulti = pMultiItem;
+        house._pRegion = pRegion;
+    }
+    return house;
+}
+
+bool CChar::IsHiddenInHouse( const CObjBaseTemplate *pObjTop, const CPointMap& ptObj, const CPointMap& ptViewer ) const
+{
+    ADDTOCALLSTACK("CChar::IsHiddenInHouse");
+    if (!(g_Cfg._uiHideHouseInside & HIDEHOUSE_INSIDE))
+        return false;
+    if (!pObjTop || (pObjTop == this) || !IsClientActive() || IsPriv(PRIV_GM|PRIV_ALLSHOW))
+        return false;
+
+    const CHidingHouse house = GetHidingHouseAround(ptObj);
+    return house.IsValid() && IsHiddenInHouse(pObjTop, house, GetHidingHouseAround(ptViewer));
+}
+
+bool CChar::IsHiddenInHouse( const CObjBaseTemplate *pObjTop, const CHidingHouse& house, const CHidingHouse& houseViewer ) const
+{
+    ADDTOCALLSTACK("CChar::IsHiddenInHouse(house)");
+    if (!house.IsValid() || (house == houseViewer))
+        return false;
+    if (!pObjTop || (pObjTop == this) || !IsClientActive() || IsPriv(PRIV_GM|PRIV_ALLSHOW))
+        return false;
+
+    if (pObjTop->IsItem())
+    {
+        const CItem* pItem = static_cast<const CItem*>(pObjTop);
+        if (pItem->IsTypeMulti() && !pItem->IsType(IT_MULTI_ADDON))
+            return false;
+
+        // The doors and the sign are part of the house, what is locked down has the same link but it's part of the content.
+        if (house._pMulti && !pItem->IsAttr(ATTR_LOCKEDDOWN|ATTR_SECURE))
+        {
+            const CUID& uidHouse = house._pMulti->GetUID();
+            if ((pItem->m_uidLink == uidHouse) || (pItem->GetComponentOfMulti() == uidHouse))
+                return false;
+        }
+
+        // Some doors have another type, made by scripts.
+        if (pItem->IsType(IT_DOOR) || pItem->IsType(IT_DOOR_LOCKED) || CItemBase::IsID_Door(pItem->GetDispID()) ||
+            pItem->IsType(IT_PORTCULIS) || pItem->IsType(IT_PORT_LOCKED) ||
+            pItem->IsType(IT_SIGN_GUMP) || pItem->GetKeyNum("ALWAYSSEND"))
+            return false;
+    }
+    return true;
+}
+
 // TODO: restore some const safety... remove const_cast and make this function non-const
-bool CChar::CanSee( const CObjBaseTemplate *pObj ) const
+bool CChar::CanSee( const CObjBaseTemplate *pObj, const CHidingHouse *pHouseTop ) const
 //true = client can see the invisble target
 {
 	ADDTOCALLSTACK("CChar::CanSee");
@@ -1114,6 +1204,9 @@ bool CChar::CanSee( const CObjBaseTemplate *pObj ) const
             iDistSight += pMulti->GetSideDistanceFromCenter(dirFace);
         }
 		if ( ptTop.GetDistSight(ptObjTop) > iDistSight )
+			return false;
+		if ( pHouseTop ? (pHouseTop->IsValid() && IsHiddenInHouse(pObj->GetTopLevelObj(), *pHouseTop, GetHidingHouseAround(ptTop)))
+			: IsHiddenInHouse(pObj->GetTopLevelObj(), ptObjTop, ptTop) )
 			return false;
 
 		const CObjBase *pObjCont = pItem->GetContainer();
@@ -1166,7 +1259,7 @@ bool CChar::CanSee( const CObjBaseTemplate *pObj ) const
 					}
 				}
 			}
-            return CanSee(pObjCont);
+            return CanSee(pObjCont, pHouseTop);
 		}
 	}
 	else
@@ -1175,6 +1268,9 @@ bool CChar::CanSee( const CObjBaseTemplate *pObj ) const
 		if ( pChar == this )
 			return true;
 		if ( ptTop.GetDistSight(pChar->GetTopPoint()) > iDistSight )
+			return false;
+		if ( pHouseTop ? (pHouseTop->IsValid() && IsHiddenInHouse(pChar, *pHouseTop, GetHidingHouseAround(ptTop)))
+			: IsHiddenInHouse(pChar, ptObjTop, ptTop) )
 			return false;
 
         const PLEVEL_TYPE plevelMe = GetPrivLevel();

@@ -23,6 +23,7 @@ enum PacketCloseUIWindowType : uint;
 class PacketDisplayPopup;
 
 class CItemBase;
+struct CHidingHouse;
 class CItemContainer;
 class CItemMap;
 class CItemMultiCustom;
@@ -833,7 +834,7 @@ public:
     }
 
 	virtual void SysMessage( lpctstr pMsg ) const override; // System message (In lower left corner)
-	bool CanSee( const CObjBaseTemplate * pObj ) const;
+	bool CanSee( const CObjBaseTemplate * pObj, const CHidingHouse * pHouseTop = nullptr ) const;	// see CChar::CanSee
 	bool CanHear( const CObjBaseTemplate * pSrc, TALKMODE_TYPE mode ) const;
 
 	bool Dialog_Setup( CLIMODE_TYPE mode, const CResourceID& rid, int iPage, CObjBase * pObj, lpctstr Arguments = "" );

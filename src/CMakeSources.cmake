@@ -376,6 +376,7 @@ set(game_S
     src/game/CComponentProps.cpp
     src/game/CEntity.cpp
     src/game/CEntityProps.cpp
+    src/game/CMapHouses.cpp
     src/game/CObjBase.cpp
     src/game/CObjBaseTemplate.cpp
     src/game/CPathFinder.cpp
@@ -417,6 +418,7 @@ set(game_H
     src/game/CComponentProps.h
     src/game/CEntity.h
     src/game/CEntityProps.h
+    src/game/CMapHouses.h
     src/game/CObjBase.h
     src/game/CObjBaseTemplate.h
     src/game/CPathFinder.h

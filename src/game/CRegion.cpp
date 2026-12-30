@@ -7,6 +7,7 @@
 #include "chars/CChar.h"
 #include "clients/CClient.h"
 #include "items/CItem.h"
+#include "CMapHouses.h"
 #include "CSector.h"
 #include "CSectorList.h"
 #include "CServer.h"
@@ -107,9 +108,18 @@ bool CRegion::AddRegionRect( const CRectMap & rect )
 	}
 	if ( ! CRegionBase::AddRegionRect( rect ))
 		return false;
+    _pMapHouses.reset();
 
 	// Need to call RealizeRegion now.?
 	return true;
+}
+
+ushort CRegion::GetMapHouseAt( const CPointMap & pt ) const
+{
+    ADDTOCALLSTACK("CRegion::GetMapHouseAt");
+    if ( !_pMapHouses )
+        _pMapHouses = std::make_unique<CMapHouses>(*this);
+    return _pMapHouses->GetHouseAt(pt.m_x, pt.m_y);
 }
 
 bool CRegion::SetRegionRect( const CRectMap & rect )

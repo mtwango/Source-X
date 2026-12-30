@@ -61,6 +61,12 @@ enum EF_TYPE
  * @enum    OF_TYPE
  * @brief   OptionFlags (sphere.ini)
  */
+enum HIDEHOUSE_FLAGS : uint
+{
+    HIDEHOUSE_INSIDE    = 0x1,  // Players outside a house don't see items and chars inside.
+    HIDEHOUSE_NOTARGET  = 0x2   // Players inside a house can't target the players outside, who can't see them.
+};
+
 enum OF_TYPE
 {
     OF_NoDClickTarget              = 0x0000001,    // Weapons won't open a target in the cursor after DClicking them for equip.
@@ -304,6 +310,7 @@ public:
     uint8 _iMaxShipsPlayer;     // Max ships per player.
     uint8 _iMaxHousesGuild;     // Max houses per guild.
     uint8 _iMaxShipsGuild;      // Max ships per guild.
+    uint _uiHideHouseInside;    // Hide the inside of the houses from the players outside (HIDEHOUSE_FLAGS).
 
 	// Magic
 	bool m_fReagentsRequired;   // Do spells require reagents or tithing points to be casted?

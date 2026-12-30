@@ -1956,11 +1956,22 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
 	ADDTOCALLSTACK("CClient::addPlayerSee");
 	// Adjust to my new location, what do I now see here?
 
-    const bool fOSIMultiSight = IsSetOF(OF_OSIMultiSight);
+    const bool fHideHouseInside = (g_Cfg._uiHideHouseInside & HIDEHOUSE_INSIDE);
+    const bool fOSIMultiSight = IsSetOF(OF_OSIMultiSight) && !fHideHouseInside;
     const CChar *pCharThis = GetChar();
 	const int iViewDist = pCharThis->GetVisualRange();
     const CPointMap& ptCharThis = pCharThis->GetTopPoint();
 	const CRegion *pCurrentCharRegion = ptCharThis.GetRegion(REGION_TYPE_HOUSE);
+
+	// What is hidden to me depends only on the house i'm in: if it's the same as before, nothing changes for what was already in view.
+	const bool fCheckHouses = fHideHouseInside && !IsPriv(PRIV_GM|PRIV_ALLSHOW);
+	CHidingHouse houseOld, houseNew;
+	if ( fCheckHouses )
+	{
+		houseOld = CChar::GetHidingHouseAround(ptOld);
+		houseNew = CChar::GetHidingHouseAround(ptCharThis);
+	}
+	const bool fHouseChanged = !(houseOld == houseNew);
 
 	// Nearby items on ground
 	uint iSeeCurrent = 0;
@@ -1982,7 +1993,33 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
 			break;
 
         const CPointMap& ptItemTop = pItem->GetTopLevelObj()->GetTopPoint();
-        if ( pItem->IsTypeMulti() )		// incoming multi on radar view
+        const bool fMulti = pItem->IsTypeMulti();
+        const bool fWasInRange = (ptOld.GetDistSight(ptItemTop) <= iViewDist);  // handles also the case of an invalid point
+        if ( !fMulti && !fOSIMultiSight )
+        {
+            // The fastest checks first: most of the items around me were already in view.
+            if ( (fWasInRange && !fHouseChanged) || (ptCharThis.GetDistSight(ptItemTop) > iViewDist) )
+                continue;
+            // I went in or out of a house: of what was in view, it matters only for what is in that house.
+            if ( fWasInRange && !houseOld.CanContain(ptItemTop) && !houseNew.CanContain(ptItemTop) )
+                continue;
+        }
+
+        bool fWasHidden = false;    // It was inside a house and i was not.
+        if ( fCheckHouses )
+        {
+            const CHidingHouse houseItem = CChar::GetHidingHouseAround(ptItemTop);
+            fWasHidden = pCharThis->IsHiddenInHouse(pItem, houseItem, houseOld);
+            if ( pCharThis->IsHiddenInHouse(pItem, houseItem, houseNew) )
+            {
+                // I left the house: the client keeps what it already has until it's told to remove it.
+                if ( !fWasHidden && fWasInRange && pCharThis->CanSeeItem(pItem) )
+                    addObjectRemove(pItem);
+                continue;
+            }
+        }
+
+        if ( fMulti )		// incoming multi on radar view
 		{
             const DIR_TYPE dirFace = pItem->GetDir(pCharThis);
             const CItemMulti* pMulti = static_cast<const CItemMulti*>(pItem);
@@ -1991,7 +2028,7 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
             //  will ignore it (and SpyUO 2 doesn't show that packet ?! it only shows packets that actually result in the generation of a world item, how weird)
             const int iOldDist = ptOld.GetDistSight(ptItemTop);  // handles also the case of an invalid point
             const int iCornerDistFromCenter = pMulti->GetSideDistanceFromCenter(dirFace);
-            if ((iOldDist + iCornerDistFromCenter) > iViewDist)
+            if (fWasHidden || ((iOldDist + iCornerDistFromCenter) > iViewDist))
             {
                 //const int iCurDist = ptCharThis.GetDistSight(ptItemTop);
                 //if (iCurDist + iCornerDistFromCenter <= iViewDist)
@@ -2013,12 +2050,15 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
             continue;
 		}
 
-		if ( (iSeeCurrent > iSeeMax) || !pCharThis->CanSee(pItem) )
-            continue;
+		if ( !fOSIMultiSight && fWasInRange && !fWasHidden )
+			continue;	// the client already has it
+		if ( iSeeCurrent > iSeeMax )
+			continue;
 
-        const int iOldDist = ptOld.GetDistSight(ptItemTop);  // handles also the case of an invalid point
 		if ( fOSIMultiSight )
 		{
+			if ( !pCharThis->CanSee(pItem) )
+				continue;
             bool bSee = false;
             if (((ptOld.GetRegion(REGION_TYPE_HOUSE) != pCurrentCharRegion) || (ptOld.GetDistSight(ptItemTop) > iViewDist)) &&
                 (ptItemTop.GetRegion(REGION_TYPE_HOUSE) == pCurrentCharRegion))
@@ -2041,13 +2081,11 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
 				vecItems.emplace_back(pItem);
 			}
 		}
-		else
+		else if ( pCharThis->CanSeeItem(pItem) && !pCharThis->IsDisconnected() )	// the rest of CanSee is already checked
 		{
-			if ( (iOldDist > iViewDist) && (ptCharThis.GetDistSight(ptItemTop) <= iViewDist) )		// item just came into view
-			{
-				++iSeeCurrent;
-                vecItems.emplace_back(pItem);
-			}
+			// item just came into view
+			++iSeeCurrent;
+			vecItems.emplace_back(pItem);
 		}
 	}
 
@@ -2071,10 +2109,24 @@ void CClient::addPlayerSee( const CPointMap & ptOld )
         CChar* pChar = Area->GetChar();
 		if ( !pChar || iSeeCurrent > iSeeMax )
 			break;
-		if ( pCharThis == pChar || !CanSee(pChar) )
+		if ( pCharThis == pChar )
 			continue;
 
-		if ( ptOld.GetDistSight(pChar->GetTopPoint()) > iViewDist )
+		bool fWasInView = (ptOld.GetDistSight(pChar->GetTopPoint()) <= iViewDist);
+		CHidingHouse houseChar;
+		if ( fWasInView && fHouseChanged && (houseOld.CanContain(pChar->GetTopPoint()) || houseNew.CanContain(pChar->GetTopPoint())) )
+		{
+			houseChar = CChar::GetHidingHouseAround(pChar->GetTopPoint());
+			fWasInView = !pCharThis->IsHiddenInHouse(pChar, houseChar, houseOld);
+		}
+		if ( !CanSee(pChar) )
+		{
+			if ( fWasInView && pCharThis->IsHiddenInHouse(pChar, houseChar, houseNew) )
+				addObjectRemove(pChar);		// i left the house where he is
+			continue;
+		}
+
+		if ( !fWasInView )
 		{
 			++iSeeCurrent;
 			addChar(pChar);

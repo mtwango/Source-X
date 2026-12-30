@@ -305,8 +305,17 @@ CRegion * CSectorBase::GetRegion( const CPointBase & pt, dword dwType ) const
 
         const CResourceID& ridRegion = pRegion->GetResourceID();
 		ASSERT( ridRegion.IsValidUID());
+
+		// First the cheap checks: finding out the type of a multi is the slowest part.
+		if ( pRegion->m_pt.m_map != pt.m_map )
+			continue;
+		if ( ! pRegion->IsInside2d( pt ))
+			continue;
+
 		if ( ridRegion.IsUIDItem())
 		{
+			if ( !(dwType & (REGION_TYPE_SHIP|REGION_TYPE_HOUSE)) )
+				continue;
 			const CItemShip * pShipItem = dynamic_cast <CItemShip *>(ridRegion.ItemFindFromResource());
 			if (pShipItem)
 			{
@@ -326,11 +335,6 @@ CRegion * CSectorBase::GetRegion( const CPointBase & pt, dword dwType ) const
 			if ( ! ( dwType & REGION_TYPE_ROOM ))
 				continue;
 		}
-
-		if ( pRegion->m_pt.m_map != pt.m_map )
-			continue;
-		if ( ! pRegion->IsInside2d( pt ))
-			continue;
 		return pRegion;
 	}
 	return nullptr;
